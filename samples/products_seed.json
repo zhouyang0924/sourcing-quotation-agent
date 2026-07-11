@@ -1,0 +1,14 @@
+[
+  {
+    "SKU": "SKU-1001",
+    "product_title_en": "Aluminum Alloy Phone Stand",
+    "product_title_cn": "铝合金手机支架",
+    "product_images": ["https://cdn.example.com/sku1001.jpg"]
+  },
+  {
+    "SKU": "SKU-1002",
+    "product_title_en": "Stainless Steel Insulated Tumbler",
+    "product_title_cn": "不锈钢保温杯",
+    "product_images": ["https://cdn.example.com/sku1002.jpg"]
+  }
+]

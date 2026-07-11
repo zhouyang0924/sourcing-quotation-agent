@@ -1,0 +1,13 @@
+{
+  "task_type": "quotation",
+  "pid": "P-3001",
+  "Product Development Recommendation": "建议开发",
+  "product_name_cn": "可折叠铝合金笔记本支架",
+  "product_title_en": "Foldable Aluminum Laptop Stand Adjustable",
+  "product_images": ["https://cdn.example.com/mp2001.jpg"],
+  "supplier_list": [
+    {"supplier_id": "SUP-01", "supplier_name": "宁波金属制品厂", "item_id": "1688-778801"},
+    {"supplier_id": "SUP-02", "supplier_name": "深圳精工五金", "item_id": "1688-778802"},
+    {"supplier_id": "SUP-03", "supplier_name": "东莞铝业", "item_id": "1688-778803"}
+  ]
+}

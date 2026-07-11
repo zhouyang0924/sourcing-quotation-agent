@@ -1,0 +1,10 @@
+{
+  "task_type": "selection",
+  "Mpid": "MP-2001",
+  "product_title_en": "Foldable Aluminum Laptop Stand Adjustable",
+  "product_images": ["https://cdn.example.com/mp2001.jpg"],
+  "competitor_link": "https://www.amazon.com/dp/EXAMPLE2001",
+  "price": 25.99,
+  "category": "Office Accessories",
+  "marketplace": "Amazon US"
+}
