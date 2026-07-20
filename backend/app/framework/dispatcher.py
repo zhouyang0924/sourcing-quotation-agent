@@ -72,3 +72,26 @@ def dispatch(payload: dict, task_id: Optional[str] = None) -> dict[str, Any]:
                     stage="dispatch")
     return {"task_id": tid, "task_type": ttype.value, "status": status,
             "result": result, "writeback": wb}
+
+
+RETRYABLE_STATUSES = ("failed", "writeback_failed")
+
+
+def retry(task_id: str) -> dict[str, Any]:
+    """重试一条失败/回写失败的任务：复用原 payload 与 task_id 重新走全流程。
+
+    返回与 dispatch 相同结构；任务不存在或状态不可重试时返回 status=rejected。
+    """
+    task = store.get_task(task_id)
+    if not task:
+        return {"task_id": task_id, "status": "rejected", "error": "任务不存在"}
+    if task["status"] not in RETRYABLE_STATUSES:
+        return {"task_id": task_id, "status": "rejected",
+                "error": f"当前状态 {task['status']} 不可重试（仅 {'/'.join(RETRYABLE_STATUSES)}）"}
+    payload = task.get("payload") or {}
+    if not isinstance(payload, dict):
+        return {"task_id": task_id, "status": "rejected", "error": "原始 payload 缺失或损坏"}
+    store.log_event(task_id, "task", "人工触发重试", stage="dispatch",
+                    data={"prev_status": task["status"]})
+    store.update_task(task_id, status="received", error="")
+    return dispatch(payload, task_id=task_id)

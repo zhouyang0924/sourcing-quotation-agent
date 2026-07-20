@@ -79,6 +79,9 @@ class Settings:
     data_dir: str = "./data"
     db_path: str = "./data/sourcing.db"
 
+    # —— 服务自身鉴权（可选）：设置后所有 /api/* 请求须携带 X-API-Key ——
+    service_api_key: str = ""
+
     # —— 脱敏：发送给模型前需脱敏的字段（需求 6.2）——
     mask_fields: tuple[str, ...] = ("competitor_link", "supplier_name", "supplier_id")
 
@@ -115,6 +118,7 @@ def get_settings() -> Settings:
         erp_api_key=_env("ERP_API_KEY"),
         data_dir=_anchor(_env("DATA_DIR", "./data")),
         db_path=_anchor(_env("DB_PATH", "./data/sourcing.db")),
+        service_api_key=_env("SERVICE_API_KEY"),
     )
     s.ensure_dirs()
     return s
