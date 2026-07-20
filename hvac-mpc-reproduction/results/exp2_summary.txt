@@ -1,0 +1,10 @@
+EMPC reproduction of Halvgaard et al. ISGT 2012
+A EMPC varying price + soft: energy 6.84 kWh, cost 0.2791 EUR, viol 4.314 degC.h
+B EMPC constant price:       energy 8.04 kWh, cost 0.3663 EUR
+C EMPC varying price + hard: energy 4.28 kWh, cost 0.1765 EUR
+D EMPC constant price+ hard: energy 5.57 kWh, cost 0.2940 EUR
+T thermostat baseline:       energy 10.50 kWh, cost 0.5394 EUR
+Savings soft = 23.8 % direct, 12.6 % storage-adjusted (paper ~35 %)
+Savings hard = 39.9 % direct, 21.2 % storage-adjusted (paper ~25 %)
+Savings vs thermostat = 48.2 %
+Mean LP solve time 2.1 ms
