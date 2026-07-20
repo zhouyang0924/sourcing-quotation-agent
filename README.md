@@ -106,19 +106,41 @@ backend/app/
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/tasks` | ERP 任务接收（识别→分发→回写） |
+| POST | `/api/tasks` | ERP 任务接收（识别→分发→回写）；`?mode=async` 立即返回 task_id 后台处理 |
+| POST | `/api/tasks/batch` | 批量任务接收（逐条落库后台处理） |
+| GET | `/api/tasks` | 任务列表（`task_type` / `status` 过滤 + `limit` / `offset` 分页） |
 | GET | `/api/tasks/{id}` | 任务状态与结构化结果 |
 | GET | `/api/tasks/{id}/logs` | 任务/接口/异常日志 |
-| GET | `/api/tasks` | 任务列表 |
+| GET | `/api/tasks/{id}/llm-calls` | AI 调用日志（模型/模式/输入摘要/输出/耗时） |
+| POST | `/api/tasks/{id}/retry` | 重试失败/回写失败任务（复用原 payload 与 task_id） |
+| PATCH | `/api/tasks/{id}/result` | 人工修改结果字段（旧值/新值/修改人全留痕） |
+| GET | `/api/tasks/{id}/edits` | 人工修改历史（审计追溯） |
+| GET | `/api/stats` | 运行统计（任务量/状态分布/回写成功率/LLM 调用/异常数） |
 | POST | `/api/products/seed` | 导入产品库 |
+| GET | `/api/products` | 产品库查询 |
+| GET | `/api/rules` | 规则库版本与条目概览 |
 | GET | `/api/agents` | 已注册 Agent |
-| GET | `/api/health` | 健康检查 |
+| GET | `/api/health` | 健康检查（不受鉴权限制） |
+
+> 安全：`.env` 设置 `SERVICE_API_KEY` 后，所有 `/api/*` 业务接口须携带请求头
+> `X-API-Key`（健康检查除外）；不设置则不校验，便于联调前自测。
 
 示例：
 
 ```bash
+# 同步：阻塞至处理完成，直接返回结构化结果
 curl -X POST http://localhost:8000/api/tasks -H "Content-Type: application/json" \
   -d @samples/selection_task.json
+
+# 异步：立即返回 task_id，之后轮询查询
+curl -X POST "http://localhost:8000/api/tasks?mode=async" -H "Content-Type: application/json" \
+  -d @samples/quotation_task.json
+curl http://localhost:8000/api/tasks/<task_id>
+
+# 人工修改（留痕）
+curl -X PATCH http://localhost:8000/api/tasks/<task_id>/result \
+  -H "Content-Type: application/json" \
+  -d '{"fields": {"suggested_price": 18.8}, "editor": "buyer-01"}'
 ```
 
 ## 7. 验收对照（需求 7）
@@ -129,10 +151,10 @@ curl -X POST http://localhost:8000/api/tasks -H "Content-Type: application/json"
 | 任务类型识别 | `dispatcher.identify_task_type`（显式 + 启发式） |
 | Agent 分发逻辑 | `framework/registry` |
 | 结构化输出 | `schemas.*.to_erp_dict()`（JSON） |
-| ERP 回写 | `tools/erp_client.writeback`（重试，回写成功率统计） |
-| 异常日志/重试/提示 | `store.log_event` + 适配器重试 |
-| 可追溯性 | `logs` / `llm_calls` 表 + 否决轮次 + 依据 |
-| AI 调用日志 | `store.log_llm_call`（模型/版本/输入摘要/输出/耗时） |
+| ERP 回写 | `tools/erp_client.writeback`（重试）+ `/api/stats` 回写成功率 |
+| 异常日志/重试/提示 | `store.log_event` + 适配器重试 + `POST /api/tasks/{id}/retry` |
+| 可追溯性 | `logs` / `llm_calls` / `manual_edits` 表 + 否决轮次 + 依据 |
+| AI 调用日志 | `store.log_llm_call` + `GET /api/tasks/{id}/llm-calls` |
 | 离线自检 | `python -m pytest`（mock，无需 key） |
 
 ## 8. 扩展新 Agent
@@ -145,4 +167,3 @@ curl -X POST http://localhost:8000/api/tasks -H "Content-Type: application/json"
 服务商已落地：框架 + 选品 Agent + 报价 Agent + 大模型/遨虾/ERP 封装 + 结构化 JSON +
 错误日志/重试/异常提示 + API/部署/数据库文档。待甲方提供（§8.2）：ERP 联调环境、
 样例数据、遨虾企业版 API 权限与费用——届时在 `.env` 填入凭证即从 mock 切真实接口。
-```

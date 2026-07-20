@@ -149,13 +149,23 @@ def get_task(task_id: str) -> Optional[dict]:
     return d
 
 
-def list_tasks(limit: int = 50) -> list[dict]:
+def list_tasks(limit: int = 50, offset: int = 0, *,
+               task_type: Optional[str] = None,
+               status: Optional[str] = None) -> dict:
+    """任务列表：支持按类型/状态过滤 + 分页，返回 {total, tasks}。"""
+    where, vals = [], []
+    if task_type:
+        where.append("task_type=?"); vals.append(task_type)
+    if status:
+        where.append("status=?"); vals.append(status)
+    cond = (" WHERE " + " AND ".join(where)) if where else ""
     with _conn() as c:
+        total = c.execute(f"SELECT COUNT(*) FROM tasks{cond}", vals).fetchone()[0]
         rows = c.execute(
-            "SELECT task_id,task_type,status,created_at,updated_at FROM tasks"
-            " ORDER BY created_at DESC LIMIT ?", (limit,)
+            f"SELECT task_id,task_type,status,error,created_at,updated_at FROM tasks{cond}"
+            " ORDER BY created_at DESC LIMIT ? OFFSET ?", (*vals, limit, offset)
         ).fetchall()
-    return [dict(r) for r in rows]
+    return {"total": total, "tasks": [dict(r) for r in rows]}
 
 
 # ---------------------------------------------------------------------------
@@ -201,6 +211,15 @@ def log_llm_call(task_id: Optional[str], agent: str, stage: str, model: str,
             (new_id("llm_"), task_id, agent, stage, model, mode,
              input_summary[:2000], output_raw[:8000], elapsed_ms, _now()),
         )
+
+
+def get_llm_calls(task_id: str) -> list[dict]:
+    """查询某任务的全部 AI 调用记录（需求 7.3 可追溯性）。"""
+    with _conn() as c:
+        rows = c.execute(
+            "SELECT * FROM llm_calls WHERE task_id=? ORDER BY created_at ASC", (task_id,)
+        ).fetchall()
+    return [dict(r) for r in rows]
 
 
 # ---------------------------------------------------------------------------
@@ -275,6 +294,56 @@ def log_manual_edit(task_id: str, field_name: str, old: Any, new: Any, editor: s
             (new_id("edit_"), task_id, field_name, json.dumps(old, ensure_ascii=False),
              json.dumps(new, ensure_ascii=False), editor, _now()),
         )
+
+
+def get_manual_edits(task_id: str) -> list[dict]:
+    """查询某任务的人工修改记录（审计留痕）。"""
+    with _conn() as c:
+        rows = c.execute(
+            "SELECT * FROM manual_edits WHERE task_id=? ORDER BY created_at ASC", (task_id,)
+        ).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        for k in ("old_value", "new_value"):
+            if d.get(k):
+                try:
+                    d[k] = json.loads(d[k])
+                except (TypeError, ValueError):
+                    pass
+        out.append(d)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 运行统计 —— 需求 7.1（回写成功率 / 任务处理情况一目了然）
+# ---------------------------------------------------------------------------
+def stats() -> dict:
+    """服务运行统计：任务量、按状态/类型分布、回写成功率、LLM 调用概况。"""
+    with _conn() as c:
+        total = c.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+        by_status = {r["status"]: r["n"] for r in c.execute(
+            "SELECT status, COUNT(*) AS n FROM tasks GROUP BY status")}
+        by_type = {r["task_type"]: r["n"] for r in c.execute(
+            "SELECT task_type, COUNT(*) AS n FROM tasks GROUP BY task_type")}
+        llm_by_mode = {r["mode"]: r["n"] for r in c.execute(
+            "SELECT mode, COUNT(*) AS n FROM llm_calls GROUP BY mode")}
+        avg_llm_ms = c.execute(
+            "SELECT AVG(elapsed_ms) FROM llm_calls").fetchone()[0]
+        exceptions = c.execute(
+            "SELECT COUNT(*) FROM logs WHERE log_type='exception'").fetchone()[0]
+    done = by_status.get("done", 0)
+    wb_failed = by_status.get("writeback_failed", 0)
+    attempted = done + wb_failed
+    return {
+        "tasks_total": total,
+        "tasks_by_status": by_status,
+        "tasks_by_type": by_type,
+        "writeback_success_rate": (round(done / attempted, 4) if attempted else None),
+        "llm_calls_by_mode": llm_by_mode,
+        "llm_avg_elapsed_ms": round(avg_llm_ms, 1) if avg_llm_ms is not None else None,
+        "exception_logs": exceptions,
+    }
 
 
 # 模块导入即确保表存在：不依赖框架 startup 钩子，脚本 / 测试 / API 任一入口都安全。

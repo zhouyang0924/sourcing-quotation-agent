@@ -81,6 +81,11 @@ def main() -> None:
         else:
             print(f"  错误: {res.get('error')}")
     print("=" * 72)
+    stats = store.stats()
+    print(f"# 运行统计: 任务={stats['tasks_total']}  "
+          f"状态分布={stats['tasks_by_status']}  "
+          f"回写成功率={stats['writeback_success_rate']}  "
+          f"LLM调用={stats['llm_calls_by_mode']}")
     print("演示完成。结构化结果与全程日志已写入:", store.get_settings().db_path
           if hasattr(store, "get_settings") else "data/demo.db")
 
