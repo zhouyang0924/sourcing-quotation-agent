@@ -9,10 +9,14 @@
 %         Chinde, Lin, Ellis, "Data-Enabled Predictive Control for
 %         Building HVAC Systems", ASME JDSMC 2022.
 %
-%   对比 (同一场景, 同一预测时域 24 h):
+%   对比 (同一场景, 同一预测时域 36 h):
 %     1) EMPC  (完美模型, LP)          —— 性能上界
-%     2) DeePC (无噪声数据, QP)        —— 理论上应与 EMPC 一致 (线性系统)
-%     3) DeePC (含测量噪声数据, QP)    —— 检验正则化的鲁棒性
+%     2) DeePC (无噪声数据, LP)        —— 理论上应与 EMPC 一致 (线性系统)
+%     3) DeePC (含测量噪声数据, LP)    —— 检验正则化的鲁棒性
+%
+%   时域说明: 地板时间常数 186 h, 预测时域过短会导致"时域外过冲"
+%   (在便宜时段过量储热, 时域内看不到之后的过热)。论文用 48 h;
+%   这里取 36 h 兼顾 DeePC 的 Hankel 规模 (L=Tini+Nf 决定列数)。
 
 function exp3_deepc_vs_empc()
 here = fileparts(mfilename('fullpath'));
@@ -24,7 +28,7 @@ if ~exist(resdir, 'dir'), mkdir(resdir); end
 mdl  = building_model();
 Ts_h = 0.5;  days = 5;
 Tini = 6;                                     % 3 h 初始化窗口 (> 系统阶 3)
-Nf   = 48;                                    % 24 h 预测时域
+Nf   = 72;                                    % 36 h 预测时域
 K    = round(days * 24 / Ts_h);
 
 % ---- 场景 (预留 Tini 预热段 + Nf 收尾) ------------------------------------
@@ -38,7 +42,7 @@ x0 = steady_state_x(mdl, 21, 1.5, 0);
 scen = struct('Ts_h',Ts_h, 'days',days, 'x0',x0, 'price',price, ...
               'd',d, 'ymin',ymin, 'ymax',ymax, 'rho_v', 5);
 
-% ---- 1) 模型基 EMPC (基准, 用同样的 24h 时域) ------------------------------
+% ---- 1) 模型基 EMPC (基准, 用同样的 36h 时域) ------------------------------
 cfgE = scen;  cfgE.N = Nf;
 cfgE.price = price(Tini+1:end);  cfgE.d = d(Tini+1:end,:);
 cfgE.ymin  = ymin(Tini+1:end);   cfgE.ymax = ymax(Tini+1:end);
@@ -51,11 +55,11 @@ outE = simulate_closed_loop(mdl, cfgE);
 
 % ---- 2) DeePC, 无噪声数据 --------------------------------------------------
 % 持续激励条件: (u,w) 需持续激励阶 L+n, 即 T >= (nu+nw+1)(L+n)-1
-%   = 4*(54+3)-1 = 227 步; 取 5 天数据 T=240 满足, Hankel 列数 M=187。
+%   = 4*(78+3)-1 = 323 步; 取 7 天数据 T=336 满足, Hankel 列数 M=259。
 % 无噪声时不需 g 正则化 (lambda_g=0); 初值一致性用大权重软约束
 % (lambda_y=1e3, sigma 仅吸收 1e-13 级浮点残差; 纯硬等式会触发
 %  glpk 预求解的数值敏感性)。
-dcfg = struct('Ts_h',Ts_h, 'days',5, 'noise_std',0, 'seed',42);
+dcfg = struct('Ts_h',Ts_h, 'days',7, 'noise_std',0, 'seed',42);
 data0 = collect_data(mdl, dcfg);
 dpc0  = deepc_build(data0, Tini, Nf, struct('lambda_g',0, 'lambda_y',1e3));
 out0  = simulate_deepc(mdl, dpc0, scen);
@@ -71,7 +75,7 @@ scenN = scen;  scenN.noise_std = 0.05;
 outN  = simulate_deepc(mdl, dpcN, scenN);
 
 % ---- 汇总 ------------------------------------------------------------------
-fprintf('\n===== DeePC vs EMPC (5 天, 24h 时域, 真实 DK1 电价) =====\n');
+fprintf('\n===== DeePC vs EMPC (5 天, 36h 时域, 真实 DK1 电价) =====\n');
 row = @(name,o) fprintf('%-28s 能耗 %6.2f kWh, 电费 %.4f EUR, 违约 %.3f degC·h, 均步 %5.1f ms\n', ...
                         name, o.energy_kWh, o.cost_eur, o.viol_degCh, 1e3*mean(o.t_solve));
 row('EMPC (完美模型)', outE);
@@ -83,7 +87,7 @@ fprintf('成本差: DeePC(无噪) vs EMPC = %+.2f %%, DeePC(噪声) vs EMPC = %+
         100*gap0, 100*gapN);
 
 f = fopen(fullfile(resdir, 'exp3_summary.txt'), 'w');
-fprintf(f, 'DeePC vs EMPC, 5 days closed loop, horizon 24 h, real DK1 prices\n');
+fprintf(f, 'DeePC vs EMPC, 5 days closed loop, horizon 36 h, real DK1 prices\n');
 fprintf(f, 'EMPC  (model-based):   %.2f kWh, %.4f EUR, viol %.3f degC.h\n', ...
         outE.energy_kWh, outE.cost_eur, outE.viol_degCh);
 fprintf(f, 'DeePC (noiseless):     %.2f kWh, %.4f EUR, viol %.3f degC.h (gap %+.2f %%)\n', ...
