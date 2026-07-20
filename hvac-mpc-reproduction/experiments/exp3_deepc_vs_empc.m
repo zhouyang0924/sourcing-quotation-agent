@@ -108,7 +108,7 @@ stairs(out0.t_h/24, out0.y, 'g--', 'linewidth', 1.3);
 stairs(outN.t_h/24, outN.y, 'm-.', 'linewidth', 1.1);
 stairs(outE.t_h/24, outE.ymin, 'r:', 'linewidth', 1.0);
 stairs(outE.t_h/24, outE.ymax, 'r:', 'linewidth', 1.0);
-ylabel('T_r (degC)'); grid on; ylim([18.5 24.5]);
+ylabel('T_r (degC)'); grid on; ylim([18.5 25]);
 legend('EMPC (model)', 'DeePC (noiseless)', 'DeePC (noisy+reg)', ...
        'comfort bounds', 'location', 'southeast');
 title('Data-enabled predictive control of the heat pump floor heating system');
