@@ -1,0 +1,4 @@
+DeePC vs EMPC, 5 days closed loop, horizon 36 h, real DK1 prices
+EMPC  (model-based):   4.44 kWh, 0.1780 EUR, viol 0.126 degC.h
+DeePC (noiseless):     4.44 kWh, 0.1769 EUR, viol 0.126 degC.h (gap -0.62 %)
+DeePC (noisy, reg.):   5.43 kWh, 0.3073 EUR, viol 0.885 degC.h (gap +72.60 %)
